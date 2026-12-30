@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.py[cod]
+backend/.venv/
+backend/.env
+backend/.jwt_signing_key
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
