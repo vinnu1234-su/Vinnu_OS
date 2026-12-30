@@ -15,6 +15,7 @@ from services.platform_admin.models.auth_models import (
     RoleCreateRequest,
     RolePermissionsRequest,
     RoleResponse,
+    RoleStatusRequest,
 )
 
 router = APIRouter(prefix="/platform-admin", tags=["Platform Admin Management"])
@@ -93,6 +94,15 @@ def replace_role_permissions_route(
     _principal: dict = Depends(require_permission("platform.roles.manage")),
 ) -> RoleResponse:
     return employee_controller.replace_role_permissions(role_id, payload)
+
+
+@router.patch("/roles/{role_id}/status", response_model=RoleResponse)
+def set_role_status_route(
+    role_id: int,
+    payload: RoleStatusRequest,
+    _principal: dict = Depends(require_permission("platform.roles.manage")),
+) -> RoleResponse:
+    return employee_controller.set_role_active(role_id, payload)
 
 
 @router.get("/permissions", response_model=list[PermissionResponse])

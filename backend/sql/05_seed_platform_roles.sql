@@ -48,7 +48,7 @@ FROM (VALUES
     (N'Platform Admin'), (N'Admin'), (N'Retailer'), (N'User'),
     (N'Customer'), (N'Employee'), (N'Sales Employee'),
     (N'Revenue Employee'), (N'Product Manager'), (N'Manager'),
-    (N'PlatformSuperAdmin')
+    (N'Platform Admin')
 ) AS dashboard_roles (RoleName);
 
 INSERT INTO @RolePermissionDefinitions (RoleName, PermissionCode)
@@ -78,9 +78,9 @@ VALUES
     (N'Manager', N'platform.retailers.read'),
     (N'Manager', N'platform.revenue.read');
 
-/* Keep the original bootstrap role fully capable as well. */
+/* The single canonical platform administrator role gets all platform permissions. */
 INSERT INTO @RolePermissionDefinitions (RoleName, PermissionCode)
-SELECT N'PlatformSuperAdmin', PermissionCode
+SELECT N'Platform Admin', PermissionCode
 FROM dbo.Permissions
 WHERE PermissionCode LIKE N'platform.%';
 
@@ -109,7 +109,7 @@ WHERE role_row.RoleName IN
 (
     N'Platform Admin', N'Admin', N'Retailer', N'User', N'Customer',
     N'Employee', N'Sales Employee', N'Revenue Employee', N'Product Manager',
-    N'Manager', N'PlatformSuperAdmin'
+    N'Manager'
 )
 ORDER BY role_row.RoleName, permission_row.PermissionCode;
 GO

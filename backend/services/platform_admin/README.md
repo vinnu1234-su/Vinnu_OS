@@ -34,12 +34,14 @@ In SSMS, connect to `(localdb)\MSSQLLocalDB` with Windows Authentication and sel
 1. `backend/sql/01_platform_admin_identity_schema.sql`
 2. `backend/sql/02_seed_first_platform_admin.sql`
 3. `backend/sql/05_seed_platform_roles.sql`
+
+For existing databases, run `backend/sql/07_consolidate_platform_admin_roles_and_soft_delete.sql` manually before starting the updated service. It consolidates the legacy `PlatformSuperAdmin` membership into the single `Platform Admin` role and adds the role soft-delete timestamp column. Run `backend/sql/08_purge_expired_soft_deleted_roles.sql` manually when you want to permanently remove roles that have been inactive for 30 days.
 4. `backend/sql/06_password_reset_otp_schema.sql`
 
-The first seed adds the first Platform Admin account, the `PlatformSuperAdmin` role, and platform permissions. The role seed adds the named workspace roles and maps the permissions that already exist. The provided initial password is stored only as a PBKDF2-SHA256 hash. It is marked for a password change on first login.
+The first seed adds the first Platform Admin account, the `Platform Admin` role, and platform permissions. The role seed adds the named workspace roles and maps the permissions that already exist. The provided initial password is stored only as a PBKDF2-SHA256 hash. It is marked for a password change on first login.
 
 The seed query is safe to rerun. Rerun it after updating the file so newly added permission codes, including `platform.permissions.manage`, are assigned to the system admin role.
-If the smoke test reports that the signed-in `PlatformSuperAdmin` lacks `platform.permissions.manage`, run `backend/sql/03_grant_platform_permissions_manage.sql` manually in SSMS.
+If the smoke test reports that the signed-in `Platform Admin` lacks `platform.permissions.manage`, run `backend/sql/03_grant_platform_permissions_manage.sql` manually in SSMS.
 
 No SQL schema or seed file is run by the service at startup. The auth endpoints execute parameterized SQL only when you call them.
 
@@ -66,7 +68,7 @@ Codes expire after 10 minutes, allow at most five attempts, and are limited to o
 - `POST /api/v1/platform-admin/employees` — create an employee with a temporary password and one or more roles.
 - `PATCH /api/v1/platform-admin/employees/{user_id}` — update employee name/contact or deactivate the account.
 - `PUT /api/v1/platform-admin/employees/{user_id}/roles` — replace an employee's roles.
-- `GET /api/v1/platform-admin/roles`, `POST /api/v1/platform-admin/roles`, and `PUT /api/v1/platform-admin/roles/{role_id}/permissions` — inspect and manage roles.
+- `GET /api/v1/platform-admin/roles`, `POST /api/v1/platform-admin/roles`, `PUT /api/v1/platform-admin/roles/{role_id}/permissions`, and `PATCH /api/v1/platform-admin/roles/{role_id}/status` — inspect, create, edit, soft-delete, and restore roles.
 - `GET /api/v1/platform-admin/permissions` and `POST /api/v1/platform-admin/permissions` — inspect and add permission codes.
 
 Use the login token as `Authorization: Bearer <access_token>` for protected routes. Sessions expire after 12 hours. Tokens are HS256 JWTs, validated with a fixed algorithm, issuer, expiry, and a matching active database session. Passwords are PBKDF2-SHA256 hashed; only a SHA-256 hash of each access token is stored in the session table.
@@ -83,7 +85,7 @@ set "PYTHONPATH=C:\Vinnu\VinnuOS\backend"
 
 The script prompts for the admin email or phone and password without echoing the password. It checks every currently registered API route, including successful employee, role, and permission creation and update operations. It generates unique test records, deactivates the test employee, and leaves the test employee, role, and permission in the database. Remove those records by manually running `backend/sql/04_cleanup_smoke_test_data.sql` in SSMS. It also checks duplicate and invalid requests. It creates and closes a normal login session, updating the usual last-login/last-used fields. If the account still requires its first password change, the script asks you to choose a new password and applies that change so it can test the protected management routes.
 
-Before creating test records, the script checks that the signed-in account has `platform.permissions.manage`. If that permission is absent, the test stops and explains whether the mapping is missing from `PlatformSuperAdmin` or the user is not assigned that role. Check that `SQL_SERVER` and `SQL_DATABASE` in `backend/.env` match the SSMS connection, then run `backend/sql/03_grant_platform_permissions_manage.sql` manually in that same database.
+Before creating test records, the script checks that the signed-in account has `platform.permissions.manage`. If that permission is absent, the test stops and explains whether the mapping is missing from `Platform Admin` or the user is not assigned that role. Check that `SQL_SERVER` and `SQL_DATABASE` in `backend/.env` match the SSMS connection, then run `backend/sql/03_grant_platform_permissions_manage.sql` manually in that same database.
 
 The script exits with code `0` when every check passes and `1` if a check fails. It never prints the access token or password.
 

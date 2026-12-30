@@ -238,7 +238,14 @@ class RoleResponse(BaseModel):
     description: str | None
     is_system_role: bool
     is_active: bool
+    deleted_at_utc: datetime | None = None
     permission_codes: list[str]
+
+
+class RoleStatusRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_active: bool
 
 
 class PermissionCreateRequest(BaseModel):

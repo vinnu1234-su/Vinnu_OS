@@ -1,22 +1,32 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import PageHeading from '../components/PageHeading.jsx';
-import StatCard from '../components/StatCard.jsx';
 import StateMessage from '../components/StateMessage.jsx';
+
+const routes = [
+  { path: '/platformadmin/employees', title: 'Employees', detail: 'Manage team accounts and assigned roles', code: 'PE', tone: 'lavender' },
+  { path: '/platformadmin/roles', title: 'Roles', detail: 'Group permissions by responsibility', code: 'RO', tone: 'violet' },
+  { path: '/platformadmin/permissions', title: 'Permissions', detail: 'Review platform access rules', code: 'AC', tone: 'lilac' },
+];
+
+function MiniIcon({ children, tone = '' }) { return <span className={`mini-icon ${tone}`}>{children}</span>; }
 
 export default function PlatformAdminDashboardPage({ profile, token, navigate }) {
   const [data, setData] = useState({ employees: 0, roles: 0, permissions: 0, access: false });
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
+
   useEffect(() => {
     let alive = true;
     Promise.allSettled([api.employees(token, 0, 100), api.roles(token), api.permissions(token), api.accessCheck(token)])
       .then(([employees, roles, permissions, access]) => {
         if (!alive) return;
-        if (employees.status === 'fulfilled') setData((current) => ({ ...current, employees: employees.value.items?.length ?? 0 }));
-        if (roles.status === 'fulfilled') setData((current) => ({ ...current, roles: roles.value.length }));
-        if (permissions.status === 'fulfilled') setData((current) => ({ ...current, permissions: permissions.value.length }));
-        if (access.status === 'fulfilled') setData((current) => ({ ...current, access: access.value.status === 'authorized' }));
+        setData({
+          employees: employees.status === 'fulfilled' ? (employees.value.items?.length ?? 0) : 0,
+          roles: roles.status === 'fulfilled' ? roles.value.length : 0,
+          permissions: permissions.status === 'fulfilled' ? permissions.value.length : 0,
+          access: access.status === 'fulfilled' && access.value.status === 'authorized',
+        });
         const failed = [employees, roles, permissions, access].find((result) => result.status === 'rejected');
         if (failed) setError(failed.reason.message);
       })
@@ -24,26 +34,45 @@ export default function PlatformAdminDashboardPage({ profile, token, navigate })
     return () => { alive = false; };
   }, [token]);
 
+  const firstName = profile.user?.full_name?.split(' ')[0] || 'there';
+  const metrics = [
+    { title: 'Platform employees', value: busy ? '—' : data.employees, note: 'People in your workspace', icon: 'PE' },
+    { title: 'Active roles', value: busy ? '—' : data.roles, note: 'Role definitions', icon: 'RO' },
+    { title: 'Permissions', value: busy ? '—' : data.permissions, note: 'Available access rules', icon: 'AC' },
+    { title: 'Access status', value: busy ? 'Checking' : data.access ? 'Protected' : 'Review', note: data.access ? 'Your role is authorized' : 'Check assigned access', icon: 'SE' },
+  ];
+
   return (
-    <div className="page-stack">
-      <PageHeading eyebrow="PLATFORM OVERVIEW" title={`Good morning, ${profile.user?.full_name?.split(' ')[0] || 'there'}`} description="Here’s what’s happening across your platform today." />
-      <section className="hero-banner">
-        <div className="hero-copy"><div className="hero-kicker"><span /> PLATFORM ADMINISTRATION</div><h2>Your platform,<br /><em>at a glance.</em></h2><p>Manage people, roles, and access from a single secure workspace.</p><button className="hero-button" onClick={() => navigate('/platformadmin/employees')}>Manage employees <span>↗</span></button></div>
-        <div className="hero-art" aria-hidden="true"><div className="hero-ring ring-a" /><div className="hero-ring ring-b" /><div className="hero-ring ring-c" /><div className="hero-center">v</div><span className="hero-orbit orbit-a">U</span><span className="hero-orbit orbit-b">R</span><span className="hero-orbit orbit-c">A</span><span className="hero-orbit orbit-d">P</span></div>
-        <div className="hero-side-note"><span>01 / 04</span><i /></div>
-      </section>
+    <div className="reference-dashboard">
+      <PageHeading eyebrow="PLATFORM ADMINISTRATION" title={`Good morning, ${firstName}`} description="Manage your people, roles, and access from a single workspace." />
       {error && <StateMessage>{error}</StateMessage>}
-      <div className="stats-grid">
-        <StatCard label="PLATFORM EMPLOYEES" value={busy ? '—' : data.employees} detail="Accounts with an active platform role" icon="♙" tone="violet" />
-        <StatCard label="ACTIVE ROLES" value={busy ? '—' : data.roles} detail="Role definitions available" icon="◈" tone="blue" />
-        <StatCard label="PERMISSIONS" value={busy ? '—' : data.permissions} detail="Access rules in your platform" icon="⊞" tone="orange" />
-        <StatCard label="ACCESS STATUS" value={busy ? 'Checking' : data.access ? 'Protected' : 'Limited'} detail={data.access ? 'Your role is authorized' : 'Review your assigned permissions'} icon="⌑" tone="green" />
-      </div>
-      <div className="dashboard-lower">
-        <section className="panel activity-panel"><div className="panel-heading"><div><div className="eyebrow">QUICK ACCESS</div><h3>Workspace tools</h3></div><span className="panel-more">↗</span></div><div className="quick-links"><button onClick={() => navigate('/platformadmin/employees')}><span className="quick-icon purple">♙</span><span><b>People & employees</b><small>View and manage platform users</small></span><i>→</i></button><button onClick={() => navigate('/platformadmin/roles')}><span className="quick-icon blue">◈</span><span><b>Roles & access</b><small>Set role permissions and access</small></span><i>→</i></button><button onClick={() => navigate('/platformadmin/permissions')}><span className="quick-icon amber">⊞</span><span><b>Permission catalog</b><small>Review platform access codes</small></span><i>→</i></button></div></section>
-        <section className="panel identity-panel"><div className="identity-orb">✳</div><div className="eyebrow">SIGNED IN AS</div><h3>{profile.user?.full_name}</h3><p>{profile.user?.email || profile.user?.phone_number}</p><div className="identity-divider" /><div className="identity-row"><span>Assigned role</span><b>{profile.roles?.join(', ')}</b></div><div className="identity-row"><span>Session</span><b className="session-live"><i /> Active</b></div></section>
-      </div>
-      <div className="page-footnote"><span>⌑</span> Your session is encrypted and protected with role-based access controls.</div>
+
+      <section className="reference-metrics" aria-label="Platform summary">
+        {metrics.map((item, index) => <article className="reference-metric" key={item.title}><div className="reference-metric-head"><MiniIcon tone={`metric-tone-${index}`}>{item.icon}</MiniIcon><span>{item.title}</span></div><div className="reference-metric-bottom"><strong>{item.value}</strong><small>{item.note}</small></div></article>)}
+      </section>
+
+      <section className="reference-main-grid">
+        <article className="reference-panel overview-panel">
+          <header className="reference-panel-head"><div><h2>Platform overview</h2><p>Your administration workspace at a glance</p></div><span className="panel-period">CURRENT</span></header>
+          <div className="overview-visual">
+            <div className="overview-y-labels"><span>ACCESS</span><span>ROLES</span><span>PEOPLE</span><span>TEAM</span></div>
+            <div className="overview-chart"><div className="chart-grid-lines"><i /><i /><i /><i /></div><svg viewBox="0 0 620 210" preserveAspectRatio="none" aria-label="Decorative overview illustration"><defs><linearGradient id="overviewFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#b7a8ed" stopOpacity=".35"/><stop offset="1" stopColor="#b7a8ed" stopOpacity=".02"/></linearGradient></defs><path d="M0 160 C60 152 72 104 128 120 S205 173 260 142 S335 65 384 96 S444 155 492 111 S556 65 620 86 L620 210 L0 210Z" fill="url(#overviewFill)"/><path d="M0 160 C60 152 72 104 128 120 S205 173 260 142 S335 65 384 96 S444 155 492 111 S556 65 620 86" fill="none" stroke="#8873d2" strokeWidth="4" strokeLinecap="round"/><circle cx="335" cy="82" r="7" fill="#8873d2" stroke="#fff" strokeWidth="4"/></svg><div className="overview-x-labels"><span>Employees</span><span>Roles</span><span>Permissions</span><span>Platform</span></div></div>
+          </div>
+          <div className="overview-foot"><span><i className="legend-dot" />Platform administration</span><small>Live values appear in the summary cards above.</small></div>
+        </article>
+
+        <article className="reference-panel quick-panel">
+          <header className="reference-panel-head"><div><h2>Quick access</h2><p>Go to a workspace</p></div><span className="quick-count">03</span></header>
+          <div className="reference-route-list">{routes.map((route) => <button className="reference-route" key={route.path} onClick={() => navigate(route.path)}><MiniIcon tone={route.tone}>{route.code}</MiniIcon><span className="route-copy"><b>{route.title}</b><small>{route.detail}</small></span><span className="route-chevron">›</span></button>)}</div>
+          <button className="all-workspaces" onClick={() => navigate('/platformadmin/employees')}>Open employee management <span>→</span></button>
+        </article>
+      </section>
+
+      <section className="reference-lower-grid">
+        <article className="reference-panel access-panel"><header className="reference-panel-head"><div><h2>Access control</h2><p>Current sign-in and authorization</p></div><MiniIcon tone="metric-tone-3">OK</MiniIcon></header><div className="access-status"><span className="access-status-mark">{data.access ? '✓' : '!'}</span><div><b>{busy ? 'Checking your access' : data.access ? 'Your account is authorized' : 'Review account access'}</b><small>{data.access ? 'Role permissions were verified successfully.' : 'Your account access could not be confirmed.'}</small></div></div><div className="access-details"><span>Signed in as</span><b>{profile.user?.email || profile.user?.phone_number}</b><span>Assigned role</span><b>{profile.roles?.join(', ') || 'User'}</b></div></article>
+        <article className="reference-panel identity-panel-new"><div className="identity-topline"><span>ACCOUNT PROFILE</span><span className="identity-live"><i /> ACTIVE</span></div><div className="identity-user"><span className="identity-avatar">{(profile.user?.full_name || 'U').split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span><div><h2>{profile.user?.full_name || 'Platform user'}</h2><p>{profile.user?.email || profile.user?.phone_number}</p></div></div><div className="identity-quote">Your platform workspace is protected with role based access.</div><button className="identity-action" onClick={() => navigate('/platformadmin/employees')}>Manage team <span>→</span></button></article>
+        <article className="reference-panel resource-panel"><div className="resource-art" aria-hidden="true"><span>v</span><i /><i /><i /></div><h2>Platform resources</h2><p>Keep your team and access model organized as your platform grows.</p><button onClick={() => navigate('/platformadmin/roles')}>Review roles <span>→</span></button></article>
+      </section>
     </div>
   );
 }

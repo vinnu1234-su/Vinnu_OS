@@ -156,10 +156,10 @@ def main() -> int:
         return 1
 
     system_role = next(
-        (role for role in roles if role.get("role_name") == "PlatformSuperAdmin"), None
+        (role for role in roles if role.get("role_name") == "Platform Admin"), None
     )
     if system_role is None:
-        print("Stopped: PlatformSuperAdmin role is missing; rerun the seed SQL in SSMS.")
+        print("Stopped: Platform Admin role is missing; rerun the seed SQL in SSMS.")
         return 1
     if not any(p.get("permission_code") == "platform.dashboard.read" for p in permissions):
         print("Stopped: seeded permissions are missing; rerun the seed SQL in SSMS.")
@@ -169,9 +169,9 @@ def main() -> int:
             "platform.permissions.manage" in system_role.get("permission_codes", [])
         )
         if not role_has_permission:
-            reason = "The PlatformSuperAdmin role has no platform.permissions.manage mapping."
-        elif "PlatformSuperAdmin" not in me.get("roles", []):
-            reason = "The signed-in user is not assigned the PlatformSuperAdmin role."
+            reason = "The Platform Admin role has no platform.permissions.manage mapping."
+        elif "Platform Admin" not in me.get("roles", []):
+            reason = "The signed-in user is not assigned the Platform Admin role."
         else:
             reason = "The current user permissions do not reflect the role mapping."
         print(
@@ -304,7 +304,7 @@ def main() -> int:
             "email": duplicate_contact if user.get("email") else None,
             "phone_number": duplicate_contact if not user.get("email") else None,
             "initial_password": "Smoke-Only-Password-123!",
-            "role_names": ["PlatformSuperAdmin"],
+            "role_names": ["Platform Admin"],
         },
     )
     run_check(
@@ -321,7 +321,7 @@ def main() -> int:
         "/api/v1/platform-admin/employees/00000000-0000-0000-0000-000000000000/roles",
         404,
         token=token,
-        body={"role_names": ["PlatformSuperAdmin"]},
+        body={"role_names": ["Platform Admin"]},
     )
     run_check(
         "duplicate role rejected",
@@ -329,7 +329,7 @@ def main() -> int:
         "/api/v1/platform-admin/roles",
         409,
         token=token,
-        body={"role_name": "PlatformSuperAdmin", "permission_codes": []},
+        body={"role_name": "Platform Admin", "permission_codes": []},
     )
     run_check(
         "system role permission replacement blocked",

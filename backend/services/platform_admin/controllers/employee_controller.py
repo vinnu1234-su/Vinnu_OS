@@ -14,6 +14,7 @@ from services.platform_admin.models.auth_models import (
     RoleCreateRequest,
     RolePermissionsRequest,
     RoleResponse,
+    RoleStatusRequest,
 )
 from services.platform_admin.repositories import auth_repository
 from services.platform_admin.security.passwords import hash_password
@@ -112,11 +113,11 @@ def replace_employee_roles(
     user_id: str, payload: EmployeeRolesRequest, actor: dict
 ) -> EmployeeResponse:
     if actor["user_id"] == user_id and not any(
-        name.casefold() == "platformsuperadmin" for name in payload.role_names
+        name.casefold() == "platform admin" for name in payload.role_names
     ):
         raise HTTPException(
             status_code=400,
-            detail="You cannot remove your own PlatformSuperAdmin role",
+            detail="You cannot remove your own Platform Admin role",
         )
     try:
         updated = auth_repository.replace_employee_roles(user_id, payload.role_names)
@@ -164,6 +165,21 @@ def replace_role_permissions(
 ) -> RoleResponse:
     try:
         updated = auth_repository.replace_role_permissions(role_id, payload.permission_codes)
+        if not updated:
+            raise HTTPException(status_code=404, detail="Role not found")
+        role = next(role for role in auth_repository.list_roles() if role["role_id"] == role_id)
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except pyodbc.Error as exc:
+        raise _database_unavailable(exc)
+    return RoleResponse(**role)
+
+
+def set_role_active(role_id: int, payload: RoleStatusRequest) -> RoleResponse:
+    try:
+        updated = auth_repository.set_role_active(role_id, payload.is_active)
         if not updated:
             raise HTTPException(status_code=404, detail="Role not found")
         role = next(role for role in auth_repository.list_roles() if role["role_id"] == role_id)

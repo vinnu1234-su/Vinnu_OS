@@ -1,6 +1,6 @@
 /*
    Run manually in SSMS if the Platform Admin smoke test reports that the
-   signed-in PlatformSuperAdmin is missing platform.permissions.manage.
+   signed-in Platform Admin is missing platform.permissions.manage.
    This query creates the permission and role mapping only when missing.
 */
 USE [VinnuOS];
@@ -32,7 +32,7 @@ INSERT INTO dbo.RolePermissions (RoleId, PermissionId)
 SELECT role_row.RoleId, permission_row.PermissionId
 FROM dbo.Roles AS role_row
 CROSS JOIN dbo.Permissions AS permission_row
-WHERE role_row.RoleName = N'PlatformSuperAdmin'
+WHERE role_row.RoleName = N'Platform Admin'
   AND role_row.IsActive = 1
   AND permission_row.PermissionCode = N'platform.permissions.manage'
   AND permission_row.IsActive = 1
@@ -56,6 +56,6 @@ INNER JOIN dbo.RolePermissions AS role_permission
     ON role_permission.RoleId = role_row.RoleId
 INNER JOIN dbo.Permissions AS permission_row
     ON permission_row.PermissionId = role_permission.PermissionId
-WHERE role_row.RoleName = N'PlatformSuperAdmin'
+WHERE role_row.RoleName = N'Platform Admin'
   AND permission_row.PermissionCode = N'platform.permissions.manage';
 GO

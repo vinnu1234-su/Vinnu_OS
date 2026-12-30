@@ -39,6 +39,7 @@ export const api = {
   replaceEmployeeRoles: (token, userId, role_names) => request(`${ROOT}/employees/${userId}/roles`, { method: 'PUT', token, body: { role_names } }),
   roles: (token) => request(`${ROOT}/roles`, { token }),
   createRole: (token, body) => request(`${ROOT}/roles`, { method: 'POST', token, body }),
+  setRoleStatus: (token, roleId, is_active) => request(`${ROOT}/roles/${roleId}/status`, { method: 'PATCH', token, body: { is_active } }),
   replaceRolePermissions: (token, roleId, permission_codes) => request(`${ROOT}/roles/${roleId}/permissions`, { method: 'PUT', token, body: { permission_codes } }),
   permissions: (token) => request(`${ROOT}/permissions`, { token }),
   createPermission: (token, body) => request(`${ROOT}/permissions`, { method: 'POST', token, body }),

@@ -43,6 +43,17 @@ export default function RolesPage({ token }) {
     finally { setSaving(false); }
   };
 
+  const changeRoleStatus = async (role) => {
+    const nextActive = !role.is_active;
+    if (!nextActive && !window.confirm(`Soft-delete “${role.role_name}”? It will be retained for 30 days and can be restored before purge.`)) return;
+    setError(''); setNotice('');
+    try {
+      await api.setRoleStatus(token, role.role_id, nextActive);
+      setNotice(nextActive ? `${role.role_name} restored.` : `${role.role_name} soft-deleted. It is eligible for permanent removal after 30 days.`);
+      await load();
+    } catch (requestError) { setError(requestError.message); }
+  };
+
   return (
     <div className="page-stack">
       <PageHeading eyebrow="ACCESS CONTROL" title="Roles" description="Group permissions into roles and control what each team can access." action={<button className="primary-button" onClick={openCreate}><span>＋</span> Create role</button>} />
@@ -54,7 +65,8 @@ export default function RolesPage({ token }) {
           <h3>{role.role_name}</h3><p>{role.description || 'No description provided.'}</p>
           <div className="role-card-meta"><span>{role.permission_codes.length} permissions</span>{role.is_system_role && <span className="system-role-tag">SYSTEM ROLE</span>}</div>
           <div className="role-card-permissions">{role.permission_codes.slice(0, 4).map((code) => <span key={code}>{code}</span>)}{role.permission_codes.length > 4 && <span>+{role.permission_codes.length - 4} more</span>}{role.permission_codes.length === 0 && <span className="muted">No permissions assigned</span>}</div>
-          <button className="role-edit-button" disabled={role.is_system_role} onClick={() => openEdit(role)}>{role.is_system_role ? 'System role protected' : 'Manage permissions'} <span>→</span></button>
+          {role.deleted_at_utc && <div className="role-deleted-note">Soft-deleted {new Date(role.deleted_at_utc).toLocaleDateString()}. Purge eligible after 30 days.</div>}
+          <div className="role-actions"><button className="role-edit-button" disabled={role.is_system_role || !role.is_active} onClick={() => openEdit(role)}>{role.is_system_role ? 'System role protected' : 'Manage permissions'} <span>→</span></button>{!role.is_system_role && <button className={`role-status-action ${role.is_active ? 'remove' : 'restore'}`} onClick={() => changeRoleStatus(role)}>{role.is_active ? 'Soft delete' : 'Restore'}</button>}</div>
         </article>)}
       </section>
       {modal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeModal(); }}><section className="modal-card role-modal" role="dialog" aria-modal="true">

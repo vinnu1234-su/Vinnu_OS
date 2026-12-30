@@ -380,7 +380,7 @@ def _attach_role_names(connection, employees: list[dict[str, Any]]) -> None:
         SELECT ur.UserId, r.RoleName
         FROM dbo.UserRoles AS ur
         INNER JOIN dbo.Roles AS r ON r.RoleId = ur.RoleId
-        WHERE ur.UserId IN ({placeholders})
+        WHERE ur.UserId IN ({placeholders}) AND r.IsActive = 1
         ORDER BY r.RoleName
     """
     employee_by_id = {employee["user_id"]: employee for employee in employees}
@@ -526,7 +526,7 @@ def replace_employee_roles(user_id: str, role_names: list[str]) -> bool:
 def list_roles() -> list[dict[str, Any]]:
     sql = """
         SELECT r.RoleId, r.RoleName, r.Description, r.IsSystemRole, r.IsActive,
-               p.PermissionCode
+               r.DeletedAtUtc, p.PermissionCode
         FROM dbo.Roles AS r
         LEFT JOIN dbo.RolePermissions AS rp ON rp.RoleId = r.RoleId
         LEFT JOIN dbo.Permissions AS p ON p.PermissionId = rp.PermissionId AND p.IsActive = 1
@@ -546,11 +546,12 @@ def list_roles() -> list[dict[str, Any]]:
                         "description": row[2],
                         "is_system_role": bool(row[3]),
                         "is_active": bool(row[4]),
+                        "deleted_at_utc": row[5],
                         "permission_codes": [],
                     },
                 )
-                if row[5]:
-                    role["permission_codes"].append(row[5])
+                if row[6]:
+                    role["permission_codes"].append(row[6])
     return list(roles_by_id.values())
 
 
@@ -615,12 +616,17 @@ def create_role(
 def replace_role_permissions(role_id: int, permission_codes: list[str]) -> bool:
     with closing(connect_sql_server()) as connection:
         with closing(connection.cursor()) as cursor:
-            cursor.execute("SELECT IsSystemRole FROM dbo.Roles WHERE RoleId = ?", role_id)
+            cursor.execute(
+                "SELECT IsSystemRole, IsActive FROM dbo.Roles WHERE RoleId = ?",
+                role_id,
+            )
             role_row = cursor.fetchone()
             if role_row is None:
                 return False
             if bool(role_row[0]):
                 raise ValueError("Permissions on a system role cannot be replaced")
+            if not bool(role_row[1]):
+                raise ValueError("Restore this role before changing its permissions")
             permission_ids = _resolve_permission_ids(cursor, permission_codes)
             cursor.execute("DELETE FROM dbo.RolePermissions WHERE RoleId = ?", role_id)
             for permission_id in permission_ids:
@@ -628,6 +634,35 @@ def replace_role_permissions(role_id: int, permission_codes: list[str]) -> bool:
                     "INSERT INTO dbo.RolePermissions (RoleId, PermissionId) VALUES (?, ?)",
                     role_id,
                     permission_id,
+                )
+        connection.commit()
+    return True
+
+
+def set_role_active(role_id: int, is_active: bool) -> bool:
+    with closing(connect_sql_server()) as connection:
+        with closing(connection.cursor()) as cursor:
+            cursor.execute(
+                "SELECT IsSystemRole, IsActive FROM dbo.Roles WHERE RoleId = ?",
+                role_id,
+            )
+            role_row = cursor.fetchone()
+            if role_row is None:
+                return False
+            if bool(role_row[0]):
+                raise ValueError("System roles cannot be removed or restored")
+            if is_active:
+                cursor.execute(
+                    "UPDATE dbo.Roles SET IsActive = 1, DeletedAtUtc = NULL "
+                    "WHERE RoleId = ?",
+                    role_id,
+                )
+            else:
+                cursor.execute(
+                    "UPDATE dbo.Roles SET IsActive = 0, "
+                    "DeletedAtUtc = COALESCE(DeletedAtUtc, SYSUTCDATETIME()) "
+                    "WHERE RoleId = ?",
+                    role_id,
                 )
         connection.commit()
     return True

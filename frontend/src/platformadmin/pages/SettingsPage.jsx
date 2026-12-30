@@ -1,0 +1,5 @@
+import PageHeading from '../components/PageHeading.jsx';
+
+export default function SettingsPage({ profile }) {
+  return <div className="page-stack"><PageHeading eyebrow="PREFERENCES" title="Settings" description="Workspace appearance and account security information."/><section className="settings-grid"><article className="settings-card"><span className="settings-card-icon">UI</span><div><h2>Workspace appearance</h2><p>VinnuOS pale violet and white theme</p><small>Typography: Manrope</small></div><span className="settings-current">CURRENT</span></article><article className="settings-card"><span className="settings-card-icon">SC</span><div><h2>Account security</h2><p>Signed in with role based access controls.</p><small>{profile.roles?.join(', ') || 'User'}</small></div><span className="settings-current">ACTIVE</span></article><article className="settings-card"><span className="settings-card-icon">ID</span><div><h2>Account identity</h2><p>{profile.user?.full_name || 'Platform user'}</p><small>{profile.user?.email || profile.user?.phone_number || 'No contact details'}</small></div><span className="settings-current">PROFILE</span></article></section></div>;
+}

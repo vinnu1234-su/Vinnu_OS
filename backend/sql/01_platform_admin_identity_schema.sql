@@ -54,6 +54,7 @@ BEGIN
         Description  NVARCHAR(500) NULL,
         IsSystemRole BIT NOT NULL CONSTRAINT DF_Roles_IsSystemRole DEFAULT (0),
         IsActive     BIT NOT NULL CONSTRAINT DF_Roles_IsActive DEFAULT (1),
+        DeletedAtUtc DATETIME2(3) NULL,
         CreatedAtUtc DATETIME2(3) NOT NULL
             CONSTRAINT DF_Roles_CreatedAtUtc DEFAULT SYSUTCDATETIME(),
         CONSTRAINT PK_Roles PRIMARY KEY (RoleId),

@@ -6,11 +6,15 @@
 USE [VinnuOS];
 GO
 
-IF NOT EXISTS (SELECT 1 FROM dbo.Roles WHERE RoleName = N'PlatformSuperAdmin')
+IF NOT EXISTS (SELECT 1 FROM dbo.Roles WHERE RoleName = N'Platform Admin')
 BEGIN
     INSERT INTO dbo.Roles (RoleName, Description, IsSystemRole, IsActive)
-    VALUES (N'PlatformSuperAdmin', N'Full platform administration access', 1, 1);
+    VALUES (N'Platform Admin', N'Full platform administration access', 1, 1);
 END;
+GO
+
+UPDATE dbo.Roles SET IsSystemRole = 1, IsActive = 1, DeletedAtUtc = NULL
+WHERE RoleName = N'Platform Admin';
 GO
 
 INSERT INTO dbo.Permissions (PermissionCode, Description)
@@ -41,7 +45,7 @@ INSERT INTO dbo.RolePermissions (RoleId, PermissionId)
 SELECT r.RoleId, p.PermissionId
 FROM dbo.Roles AS r
 CROSS JOIN dbo.Permissions AS p
-WHERE r.RoleName = N'PlatformSuperAdmin'
+WHERE r.RoleName = N'Platform Admin'
   AND p.PermissionCode LIKE N'platform.%'
   AND NOT EXISTS
   (
@@ -78,7 +82,7 @@ SELECT u.UserId, r.RoleId
 FROM dbo.Users AS u
 CROSS JOIN dbo.Roles AS r
 WHERE u.Email = N'vinuthna433434@gmail.com'
-  AND r.RoleName = N'PlatformSuperAdmin'
+  AND r.RoleName = N'Platform Admin'
   AND NOT EXISTS
   (
       SELECT 1 FROM dbo.UserRoles AS existing
